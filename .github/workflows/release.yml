@@ -1,0 +1,148 @@
+name: "Module CI/CD"
+
+on:
+  release:
+    types: [created]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  PROJECT_NAME: ${{ github.event.repository.name }}
+
+jobs:
+  build-windows:
+    name: Build Windows (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x86, x64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+
+      - name: Configure
+        run: cmake . --preset Windows-${{ matrix.arch }}-Release
+
+      - name: Build
+        run: cmake --build --preset Windows-${{ matrix.arch }}-Release
+
+      - name: Copy module
+        run: copy out\\build\\Windows-${{ matrix.arch }}-Release\\${{ env.PROJECT_NAME }}.${{ matrix.arch }}.dll .
+      
+      - name: Upload module
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.PROJECT_NAME }}.${{ matrix.arch }}.dll
+
+  build-linux:
+    name: Build Linux (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [x64, arm, arm64]
+    container:
+      image: registry.gitlab.com/gothicmultiplayerteam/buildimage:ubuntu-20.04-x64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure
+        run: cmake . --preset Linux-${{ matrix.arch }}-Release
+
+      - name: Build
+        run: cmake --build --preset Linux-${{ matrix.arch }}-Release
+
+      - name: Copy module
+        run: cp out/build/Linux-${{ matrix.arch }}-Release/${{ env.PROJECT_NAME }}.${{ matrix.arch }}.so ./
+
+      - name: Upload module
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.PROJECT_NAME }}.${{ matrix.arch }}.so
+
+  build-docs:
+    name: Generate Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get version from git tag
+        run: |
+          version=${GITHUB_REF#refs/tags/}
+          echo "version=$version" >> $GITHUB_ENV
+
+      - name: Install Python and tools
+        run: |
+          sudo apt update && sudo apt install -y git
+          git clone https://gitlab.com/GothicMultiplayerTeam/docsgenerator.git
+
+          pip install -r docs/requirements.txt
+          pip install -r docsgenerator/requirements.txt
+
+      - name: Generate Documentation
+        run: python docsgenerator/generate.py ${{ env.version }} src --builddir "docs/docs/script-reference" --markdown --json
+
+      - name: Upload Markdown Docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.PROJECT_NAME }}_docs
+          path: docs/docs/script-reference/
+
+      - name: Expand env.docs_zip
+        run: |
+          docs_zip="${{ env.PROJECT_NAME }}_docs.zip"
+          echo "docs_zip=$docs_zip" >> $GITHUB_ENV
+
+      - name: Build ${{ env.docs_zip }}
+        run: |
+          cd docs
+          mkdocs build -d "../${PROJECT_NAME}_docs" --no-directory-urls
+          cd ..
+
+          zip -r "$docs_zip" "${PROJECT_NAME}_docs"
+
+      - name: Upload ${{ env.docs_zip }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.docs_zip }}
+
+      - name: Upload api.json
+        uses: softprops/action-gh-release@v2
+        with:
+          files: api.json
+
+  pages:
+    name: Deploy Docs
+    runs-on: ubuntu-latest
+    needs: [build-docs]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.PROJECT_NAME }}_docs
+          path: docs/docs/script-reference
+
+      - name: Generate Pages
+        run: |
+          cd docs
+
+          pip install -r requirements.txt
+          mkdocs build -d ../public
+
+      - name: Upload Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy Pages
+        uses: actions/deploy-pages@v4
