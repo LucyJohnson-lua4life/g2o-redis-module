@@ -1,49 +1,48 @@
 #include <sqapi.h>
-#include <iostream>
+#include <squirrel.h>
+#include "RedisClient.h"
+
 using namespace std;
-#include <RedisClient.h>
 
 
-/* squirreldoc (func)
-*
-* This is an entry point for the module.
-*
-* @version	0.1
-* @side		shared
-* @name		sqmodule_load
-* @param	(HSQUIRRELVM) vm the squirrel vm.
-* @param	(HSQAPI) api the api ptr containing all of the squirrel functions.
-* @return	(int) returns a function status.
-*
-*/
-extern "C" SQRESULT SQRAT_API sqmodule_load(HSQUIRRELVM vm, HSQAPI api)
-{
-	SqModule::Initialize(vm, api);
 
-	Sqrat::RootTable rootTable(vm);
+extern "C" SQRESULT SQRAT_API sqmodule_load(HSQUIRRELVM vm, HSQAPI api) {
+    SqModule::Initialize(vm, api);
+    Sqrat::DefaultVM::Set(vm);
 
-	rootTable.Bind("RedisClient", Sqrat::Class<RedisClient, Sqrat::NoCopy<RedisClient>>(vm, "RedisClient")
-		.Ctor<>()
-		.Func("set", &RedisClient::set)
-		.Func("get", &RedisClient::get)
-	);		
+    Sqrat::RootTable root(vm);
 
-	return SQ_OK;
+    // Bind RedisClient
+    Sqrat::Class<RedisClient, Sqrat::NoCopy<RedisClient>> cls(vm, "RedisClient");
+
+    // Constructors
+    cls.Ctor<>();
+    cls.Ctor<const std::string&, int>();
+
+    // String commands
+    cls.Func("set", &RedisClient::set);
+    cls.Func("get", &RedisClient::get);
+
+    // Hash commands
+    cls.Func("hset", &RedisClient::hset);
+    cls.Func("hget", &RedisClient::hget);
+    cls.Func("hincrby", &RedisClient::hincrby);
+    cls.Func("hgetall", &RedisClient::hgetall); // original returning map<string,string>
+    cls.Func("hgetall_flat", &RedisClient::hgetall_flat);
+    // NEW Sqrat/Squirrel table version
+    
+
+    // Key commands
+    cls.Func("exists", &RedisClient::exists);
+    cls.Func("del", &RedisClient::del);
+    cls.Func("hdel", &RedisClient::hdel);
+
+    // Register class
+    root.Bind("RedisClient", cls);
+
+    return SQ_OK;
 }
 
-/* squirreldoc (func)
-*
-* This is an exit point for the module.
-*
-* @version	0.1
-* @side		shared
-* @name		sqmodule_unload
-* @param	(HSQUIRRELVM) vm the squirrel vm.
-* @param	(HSQAPI) api the api ptr containing all of the squirrel functions.
-* @return	(int) returns a function status (return SQ_OK to tell squirrel that shared lib can be unloaded from memory).
-*
-*/
-extern "C" SQRESULT SQRAT_API sqmodule_unload(HSQUIRRELVM vm, HSQAPI api)
-{
-	return SQ_OK;
+extern "C" SQRESULT SQRAT_API sqmodule_unload(HSQUIRRELVM vm, HSQAPI api) {
+    return SQ_OK;
 }
