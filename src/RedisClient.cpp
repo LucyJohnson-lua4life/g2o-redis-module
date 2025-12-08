@@ -69,11 +69,12 @@ RedisClient::execCommand(const char* format, ...) {
 }
 
 // ---------------- String commands ----------------
-void RedisClient::set(const std::string& key, const std::string& value) {
+int RedisClient::set(const std::string& key, const std::string& value) {
     auto reply = execCommand("SET %s %s", key.c_str(), value.c_str());
     if (reply->type == REDIS_REPLY_ERROR) {
-        throw std::runtime_error("Redis SET failed: " + std::string(reply->str));
+        return 0;
     }
+    return 1;
 }
 
 std::string RedisClient::get(const std::string& key) {
@@ -84,11 +85,12 @@ std::string RedisClient::get(const std::string& key) {
 }
 
 // ---------------- Hash commands ----------------
-void RedisClient::hset(const std::string& key, const std::string& field, const std::string& value) {
+int RedisClient::hset(const std::string& key, const std::string& field, const std::string& value) {
     auto reply = execCommand("HSET %s %s %s", key.c_str(), field.c_str(), value.c_str());
     if (reply->type == REDIS_REPLY_ERROR) {
-        throw std::runtime_error("Redis HSET failed: " + std::string(reply->str));
+        return 0;
     }
+    return 1;
 }
 
 std::string RedisClient::hget(const std::string& key, const std::string& field) {
@@ -98,11 +100,12 @@ std::string RedisClient::hget(const std::string& key, const std::string& field) 
     return std::string(reply->str, reply->len);
 }
 
-void RedisClient::hincrby(const std::string& key, const std::string& field, int increment) {
+int RedisClient::hincrby(const std::string& key, const std::string& field, int increment) {
     auto reply = execCommand("HINCRBY %s %s %d", key.c_str(), field.c_str(), increment);
     if (reply->type == REDIS_REPLY_ERROR) {
-        throw std::runtime_error("Redis HINCRBY failed: " + std::string(reply->str));
+        return 0;
     }
+    return 1;
 }
 
 std::vector<std::pair<std::string, std::string>> RedisClient::hgetall(const std::string& key) 
@@ -138,16 +141,18 @@ bool RedisClient::exists(const std::string& key) {
     return reply->integer > 0;
 }
 
-void RedisClient::del(const std::string& key) {
+int RedisClient::del(const std::string& key) {
     auto reply = execCommand("DEL %s", key.c_str());
     if (reply->type == REDIS_REPLY_ERROR) {
-        throw std::runtime_error("Redis DEL failed: " + std::string(reply->str));
+        return 0;
     }
+    return 1;
 }
 
-void RedisClient::hdel(const std::string& key, const std::string& field) {
+int RedisClient::hdel(const std::string& key, const std::string& field) {
     auto reply = execCommand("HDEL %s %s", key.c_str(), field.c_str());
     if (reply->type == REDIS_REPLY_ERROR) {
-        throw std::runtime_error("Redis HDEL failed: " + std::string(reply->str));
+        return 0;
     }
+    return 1;
 }

@@ -29,19 +29,19 @@ public:
     execCommand(const char* format, ...);
 
     // ------------------ String commands ------------------
-    void set(const std::string& key, const std::string& value);
+    int set(const std::string& key, const std::string& value);
     std::string get(const std::string& key);
 
     // ------------------ Hash commands ------------------
-    void hset(const std::string& key, const std::string& field, const std::string& value);
+    int hset(const std::string& key, const std::string& field, const std::string& value);
     std::string hget(const std::string& key, const std::string& field);
-    void hincrby(const std::string& key, const std::string& field, int increment);
+    int hincrby(const std::string& key, const std::string& field, int increment);
     std::vector<std::pair<std::string, std::string>> hgetall(const std::string &key);
 
     // ------------------ Key management ------------------
     bool exists(const std::string& key);
-    void del(const std::string& key);
-    void hdel(const std::string& key, const std::string& field);
+    int del(const std::string& key);
+    int hdel(const std::string& key, const std::string& field);
 
 private:
     std::unique_ptr<redisContext, decltype(&redisFree)> context;
