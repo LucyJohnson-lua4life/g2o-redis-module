@@ -19,6 +19,9 @@ add_library(${PROJECT_NAME} SHARED ${SRC})
 target_compile_definitions(${PROJECT_NAME}
 	PRIVATE
 		SCRAT_EXPORT
+		SCRAT_USE_CXX11_OPTIMIZATIONS
+		SCRAT_USE_EXCEPTIONS
+
 )
 
 target_include_directories(${PROJECT_NAME}

@@ -1,5 +1,43 @@
 #include "RedisClient.h"
 
+using namespace std;
+
+SQInteger hgetallFlat(HSQUIRRELVM vm)
+{
+    RedisClient* self = Sqrat::ClassType<RedisClient>::GetInstance(vm, 1);
+
+    if (sq_gettype(vm, 2) != OT_STRING)
+        return sq_throwerror(vm, "RedisClient.hgetall expects a string key");
+
+    const SQChar* key;
+    sq_getstring(vm, 2, &key);
+
+    auto items = self->hgetall(key); // vector<pair<string,string>>
+
+    sq_newtable(vm);
+
+    for (auto& [k, v] : items) {
+        sq_pushstring(vm, k.c_str(), k.length());
+
+        // Convert numeric strings automatically
+        char* end;
+        long intVal = strtol(v.c_str(), &end, 10);
+        if (*end == '\0') {
+            sq_pushinteger(vm, intVal);
+        } else {
+            double fVal = strtod(v.c_str(), &end);
+            if (*end == '\0')
+                sq_pushfloat(vm, fVal);
+            else
+                sq_pushstring(vm, v.c_str(), v.length());
+        }
+
+        sq_newslot(vm, -3, SQFalse);
+    }
+
+    return 1;
+}
+
 RedisClient::RedisClient(const std::string& host, int port)
     : context(nullptr, &redisFree)
 {
@@ -67,40 +105,32 @@ void RedisClient::hincrby(const std::string& key, const std::string& field, int 
     }
 }
 
-std::vector<std::pair<std::string, std::string>> RedisClient::hgetall(const std::string& key) {
+std::vector<std::pair<std::string, std::string>> RedisClient::hgetall(const std::string& key) 
+{
     auto reply = execCommand("HGETALL %s", key.c_str());
-    if (reply->type != REDIS_REPLY_ARRAY) {
-        throw std::runtime_error("Redis HGETALL unexpected reply type");
+
+    // If the command failed or the key does not exist,
+    // Redis returns NIL, not ARRAY → we return empty vector.
+    if (!reply || reply->type != REDIS_REPLY_ARRAY) {
+        return {};
     }
 
     std::vector<std::pair<std::string, std::string>> result;
-    for (size_t i = 0; i < reply->elements; i += 2) {
-        if (!reply->element[i] || !reply->element[i + 1]) continue;
-        std::string field(reply->element[i]->str, reply->element[i]->len);
-        std::string value(reply->element[i + 1]->str, reply->element[i + 1]->len);
-        result.emplace_back(field, value);
-    }
-    return result;
-}
+    result.reserve(reply->elements / 2);
 
-std::vector<std::string> RedisClient::hgetall_flat(const std::string& key) {
-    auto reply = execCommand("HGETALL %s", key.c_str());
-    if (reply->type != REDIS_REPLY_ARRAY) return {};
+    for (size_t i = 0; i + 1 < reply->elements; i += 2) {
+        redisReply* field = reply->element[i];
+        redisReply* value = reply->element[i + 1];
 
-    std::vector<std::string> result;
-    result.reserve(reply->elements);
+        std::string k = (field && field->str) ? std::string(field->str, field->len) : "";
+        std::string v = (value && value->str) ? std::string(value->str, value->len) : "";
 
-    for (size_t i = 0; i < reply->elements; ++i) {
-        redisReply* element = reply->element[i];
-        if (element && element->type == REDIS_REPLY_STRING && element->str) {
-            result.emplace_back(element->str, element->len);
-        } else {
-            result.emplace_back("");
-        }
+        result.emplace_back(std::move(k), std::move(v));
     }
 
     return result;
 }
+
 
 // ---------------- Key management ----------------
 bool RedisClient::exists(const std::string& key) {

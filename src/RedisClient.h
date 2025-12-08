@@ -1,5 +1,5 @@
-#pragma once
 
+#include <sqapi.h>
 #include <hiredis/hiredis.h>
 #include <memory>
 #include <string>
@@ -7,6 +7,8 @@
 #include <utility>
 #include <stdexcept>
 #include <cstdarg>
+
+SQInteger hgetallFlat(HSQUIRRELVM vm);
 
 class RedisClient {
 public:
@@ -34,8 +36,8 @@ public:
     void hset(const std::string& key, const std::string& field, const std::string& value);
     std::string hget(const std::string& key, const std::string& field);
     void hincrby(const std::string& key, const std::string& field, int increment);
-    std::vector<std::pair<std::string, std::string>> hgetall(const std::string& key);
-    std::vector<std::string> hgetall_flat(const std::string& key);
+    std::vector<std::pair<std::string, std::string>> hgetall(const std::string &key);
+
     // ------------------ Key management ------------------
     bool exists(const std::string& key);
     void del(const std::string& key);

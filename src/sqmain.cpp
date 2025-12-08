@@ -1,10 +1,13 @@
 #include <sqapi.h>
-#include <squirrel.h>
 #include "RedisClient.h"
 
 using namespace std;
 
-
+Sqrat::Table hgetalll(HSQUIRRELVM vm) {
+    Sqrat::Table t(vm);
+    // fill table...
+    return nullptr;
+}
 
 extern "C" SQRESULT SQRAT_API sqmodule_load(HSQUIRRELVM vm, HSQAPI api) {
     SqModule::Initialize(vm, api);
@@ -27,8 +30,8 @@ extern "C" SQRESULT SQRAT_API sqmodule_load(HSQUIRRELVM vm, HSQAPI api) {
     cls.Func("hset", &RedisClient::hset);
     cls.Func("hget", &RedisClient::hget);
     cls.Func("hincrby", &RedisClient::hincrby);
-    cls.Func("hgetall", &RedisClient::hgetall); // original returning map<string,string>
-    cls.Func("hgetall_flat", &RedisClient::hgetall_flat);
+    cls.SquirrelFunc("hgetallFlat", hgetallFlat);
+ 
     // NEW Sqrat/Squirrel table version
     
 
